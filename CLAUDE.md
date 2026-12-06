@@ -76,3 +76,10 @@ docker run --rm --name osrr_pmpc -e ROS_DOMAIN_ID=234 -e ROS_MASTER_PORT=11534 o
   `DEMO_EXT_FORCE="[0, 0, 300]"` (constant end-effector force in EE frame, to exercise the ZMP
   constraint), `DEMO_MIN_CLEARANCE` (collision pass threshold, default -0.05 m).
 - CPU only; no GPU needed.
+
+<!-- osrr-prebuilt-image -->
+- Prebuilt image (instead of building): the fork's GitHub Actions workflow (`.github/workflows/osrr-docker.yml`)
+  builds this Dockerfile on every push to `osrr-replication` and publishes it as a public package (linux/amd64):
+  `docker pull ghcr.io/opensourceroboticsrepos/leggedrobotics__perceptive_mpc:demo`
+  `docker tag ghcr.io/opensourceroboticsrepos/leggedrobotics__perceptive_mpc:demo osrr/leggedrobotics__perceptive_mpc:demo`
+  then use the same `docker run` command as above. The demo itself still runs locally (data/GPU as noted above).
