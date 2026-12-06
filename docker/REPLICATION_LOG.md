@@ -114,7 +114,8 @@ Comparison with the paper: the paper's evaluation is hardware experiments (MABI 
 ## How to reproduce
 
 ```
-cd /data/ecervera/OSRR/RAL/2020/repos/leggedrobotics__perceptive_mpc
+git clone -b osrr-replication https://github.com/OpenSourceRoboticsRepos/leggedrobotics__perceptive_mpc.git
+cd leggedrobotics__perceptive_mpc
 docker build --progress=plain -f docker/Dockerfile.demo -t osrr/leggedrobotics__perceptive_mpc:demo .
 docker run --rm --name osrr_pmpc -e ROS_DOMAIN_ID=234 -e ROS_MASTER_PORT=11534 osrr/leggedrobotics__perceptive_mpc:demo
 # ablations
