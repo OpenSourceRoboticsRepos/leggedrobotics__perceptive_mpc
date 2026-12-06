@@ -7,10 +7,10 @@ commit: acf0d79
 paper: Perceptive Model Predictive Control for Continuous Mobile Manipulation
 languages: C++, Python
 ros: ROS 1 Melodic
-upstream_docker: Dockerfile broken (unpinned kindr_ros master is now ROS 2 -> "perceptive_mpc Depends on unknown jobs: kindr_ros")
+upstream_docker: "Dockerfile broken (unpinned kindr_ros master is now ROS 2 -> \"perceptive_mpc Depends on unknown jobs: kindr_ros\")"
 replication_files: CLAUDE.md, docker/Dockerfile.demo, docker/demo/run_demo.sh, docker/demo/demo_client.py, docker/demo/demo_headless.launch, docker/demo/targets_tracking.yaml, docker/demo/targets_collision.yaml
 base_image: osrf/ros:melodic-desktop-full
-gpu_required: no
+gpu_required: "no"
 data: bundled (example/example_map.esdf, 26 MB voxblox map)
 demo: headless kinematic simulation of the MABI mobile manipulator; OCS2 SLQ-MPC tracks 3 EE pose targets in free space and 3 in the bundled ESDF room map (collision cost), reports convergence, pose error, ZMP, clearance
 run_command: docker build --progress=plain -f docker/Dockerfile.demo -t osrr/leggedrobotics__perceptive_mpc:demo . && docker run --rm --name osrr_pmpc -e ROS_DOMAIN_ID=234 -e ROS_MASTER_PORT=11534 osrr/leggedrobotics__perceptive_mpc:demo
@@ -20,7 +20,7 @@ fixes: pin unpinned ethz-asl deps (kindr_ros, kindr, minkindr, eigen_catkin, glo
 image_size: 3.16 GB
 build_minutes: 9
 work_minutes: 55
-date: 2026-12-06
+date: "2026-12-06"
 ---
 
 ## Summary
