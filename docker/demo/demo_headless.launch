@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Headless version of launch/demo.launch and launch/collision_avoidance_demo.launch
+     (no RViz, no interactive marker; targets are sent by docker/demo/demo_client.py). -->
+<launch>
+    <arg name="collision"           default="false"/>
+    <arg name="mpc_task_file"       default="task.info"/>
+    <!-- constant external force at the end effector [N] (end-effector frame), overrides the yaml -->
+    <arg name="ext_force"           default="[0, 0, 0]"/>
+    <arg name="description_file"    default="$(find perceptive_mpc)/urdf/mabi/mabi_mobile.urdf"/>
+
+    <param name="robot_description" textfile="$(arg description_file)"/>
+
+    <node name="robot_state_publisher" pkg="robot_state_publisher" type="state_publisher">
+        <param name="publish_frequency" value="100"/>
+    </node>
+
+    <group if="$(arg collision)">
+      <node name="voxblox_node" pkg="voxblox_ros" type="esdf_server" output="log" args="" clear_params="true">
+          <remap from="pointcloud" to="/self_filtered_pointcloud"/>
+          <remap from="voxblox_node/esdf_map_out" to="esdf_map" />
+          <param name="publish_esdf_map" value="true" />
+          <param name="publish_pointclouds" value="true" />
+          <param name="use_tf_transforms" value="true" />
+          <param name="update_mesh_every_n_sec" value="1.0" />
+          <param name="clear_sphere_for_planning" value="false" />
+          <rosparam file="$(find perceptive_mpc)/config/voxblox.yaml"/>
+      </node>
+      <node pkg="perceptive_mpc" name="kinematic_simulation" type="perceptive_mpc_kinematic_simulation" output="screen" required="true">
+        <param name="mpc_task_file"           value="$(arg mpc_task_file)"/>
+        <rosparam file="$(find perceptive_mpc)/config/kinematic_simulation_parameters.yaml"/>
+        <rosparam param="default_external_force" subst_value="true">$(arg ext_force)</rosparam>
+        <rosparam file="$(find perceptive_mpc)/config/voxblox.yaml"/>
+        <remap from="/kinematic_simulation/esdf_map_in" to="esdf_map" />
+      </node>
+    </group>
+
+    <group unless="$(arg collision)">
+      <node pkg="perceptive_mpc" name="kinematic_simulation" type="perceptive_mpc_kinematic_simulation" output="screen" required="true">
+        <param name="mpc_task_file"           value="$(arg mpc_task_file)"/>
+        <rosparam file="$(find perceptive_mpc)/config/kinematic_simulation_parameters.yaml"/>
+        <rosparam param="default_external_force" subst_value="true">$(arg ext_force)</rosparam>
+      </node>
+    </group>
+</launch>

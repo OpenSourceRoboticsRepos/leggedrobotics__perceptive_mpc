@@ -1,0 +1,60 @@
+#### Headless, CPU-only demo image for perceptive_mpc (Pankert & Hutter, RA-L 2020).
+####
+#### The upstream `Dockerfile` (kept untouched) no longer builds: perceptive_mpc_https.rosinstall
+#### pins only ocs2 (8.0) and voxblox (feature/cache_gradient_hessian); the other ethz-asl repos
+#### (kindr_ros, kindr, minkindr, eigen_catkin, ...) are cloned at today's master, and kindr_ros
+#### master is now a ROS 2 package -> "perceptive_mpc [ Depends on unknown jobs: kindr_ros ]".
+#### This image repeats the upstream recipe (osrf/ros:melodic-desktop-full, Ubuntu 18.04, ROS
+#### Melodic, same rosinstall) but checks every unpinned dependency out at its last commit before
+#### DEPS_DATE (default 2021-12-30, the date of the repo HEAD), builds with -j3 and adds a
+#### headless demo (docker/demo) plus two task-file ablations generated with sed.
+####
+#### Build (from the repository root; log kept outside the repo):
+####   docker build --progress=plain -f docker/Dockerfile.demo -t osrr/leggedrobotics__perceptive_mpc:demo .
+####
+#### Run (prints "[demo] OVERALL RESULT: PASS|FAIL", exit 0|1; each start includes the CppAD
+#### code generation/compilation of the cost and dynamics derivatives, a few minutes on CPU):
+####   docker run --rm --name osrr_pmpc -e ROS_DOMAIN_ID=234 -e ROS_MASTER_PORT=11534 \
+####     osrr/leggedrobotics__perceptive_mpc:demo
+#### Options: -e DEMO_MODE=all(default)|tracking|collision  -e DEMO_TASK=task.info|task_nostab.info|task_nocoll.info
+####          -e DEMO_EXT_FORCE="[0, 0, 300]" (constant EE force, N, EE frame)  -e DEMO_MIN_CLEARANCE=-0.05
+#### Ablations used in the replication log:
+####   stability: -e DEMO_MODE=tracking -e DEMO_EXT_FORCE="[0, 0, 300]" with DEMO_TASK=task.info vs task_nostab.info
+####   collision: -e DEMO_MODE=collision with DEMO_TASK=task.info vs task_nocoll.info
+####
+#### Original GUI demos (RViz + interactive marker), as in the README:
+####   xhost local:root; docker run -it --rm -e DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix \
+####     osrr/leggedrobotics__perceptive_mpc:demo ./src/perceptive_mpc/scripts/run_demo.sh
+FROM osrf/ros:melodic-desktop-full
+SHELL ["/bin/bash", "-c"]
+ARG DEPS_DATE=2021-12-30
+ARG JOBS=3
+
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y python-catkin-tools python-wstool libglpk-dev \
+      autoconf automake libtool protobuf-compiler libprotobuf-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /usr/src/perceptive_mpc_ws
+RUN mkdir -p src && catkin init && \
+    catkin config --extend /opt/ros/melodic --cmake-args -DCMAKE_BUILD_TYPE=Release
+COPY perceptive_mpc_https.rosinstall /tmp/
+# Clone the dependencies; pin the unpinned ones to their state at DEPS_DATE.
+RUN cd src && wstool init . /tmp/perceptive_mpc_https.rosinstall && \
+    for d in catkin_simple eigen_catkin eigen_checks gflags_catkin glog_catkin minkindr minkindr_ros kindr kindr_ros; do \
+      c=$(git -C $d rev-list -1 --before="${DEPS_DATE}T23:59:59" HEAD) && git -C $d checkout -q $c && \
+      echo "$d -> $(git -C $d log -1 --format='%h %ad' --date=short)"; done && \
+    echo "ocs2 -> $(git -C ocs2 log -1 --format='%h %ad' --date=short)" && \
+    echo "voxblox -> $(git -C voxblox log -1 --format='%h %ad' --date=short)"
+# Build the dependencies of perceptive_mpc only (not the whole ocs2 tree with its examples).
+RUN catkin build --no-status --summarize -j${JOBS} -p1 \
+      ocs2_comm_interfaces ocs2_core ocs2_robotic_tools ocs2_ddp kindr kindr_ros voxblox voxblox_ros
+COPY . src/perceptive_mpc/
+RUN catkin build --no-status -j${JOBS} perceptive_mpc
+RUN cd /usr/src/perceptive_mpc_ws/src/perceptive_mpc/config && \
+    sed '/^stability_soft_constraint/,/^}/ s/activate[ ]*1/activate        0/' task.info > task_nostab.info && \
+    sed '/^voxblox_cost/,/^}/ s/mu[ ]*5e-3/mu              0.0/' task.info > task_nocoll.info && \
+    grep -A2 '^stability_soft_constraint' task_nostab.info && grep -A2 '^voxblox_cost' task_nocoll.info && \
+    chmod +x ../docker/demo/*.sh ../docker/demo/*.py
+
+WORKDIR /usr/src/perceptive_mpc_ws
+CMD ["/usr/src/perceptive_mpc_ws/src/perceptive_mpc/docker/demo/run_demo.sh"]
